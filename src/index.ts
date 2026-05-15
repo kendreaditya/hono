@@ -38,6 +38,10 @@ export type {
  */
 export type { Context, ContextVariableMap, ContextRenderer, ExecutionContext } from './context'
 /**
+ * Types for the `c.header()` / `c.headers()` write API.
+ */
+export type { HeaderMode, SetHeadersOptions, SetHeadersEntry } from './context'
+/**
  * Type for HonoRequest.
  */
 export type { HonoRequest } from './request'

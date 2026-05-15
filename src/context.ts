@@ -251,14 +251,83 @@ type ContextOptions<E extends Env> = {
   path?: string
 }
 
-interface SetHeadersOptions {
-  append?: boolean
+/**
+ * Header write mode for {@link Context.header} / {@link Context.headers}.
+ *
+ * - `'set'`    — replace any existing value for the header (default semantics).
+ * - `'append'` — append to existing values (multi-value headers like
+ *                `Set-Cookie`, `Vary`, `Cache-Control`).
+ * - `'delete'` — remove the header from the response.
+ *
+ * ---
+ *
+ * **Why this exists.**
+ *
+ * Previously the third argument to `c.header()` was an optional
+ * `{ append?: boolean }` flag, and a header was deleted by passing
+ * `value === undefined`. Distinguishing *delete* from *set with empty value*
+ * was implicit and a frequent footgun in middleware that builds headers
+ * dynamically (most notably `csrf`, `cors`, and `cache`, where
+ * `c.header(name, maybeUndefined)` could silently clear a header on the
+ * fallback branch). Making `mode` explicit and required eliminates that
+ * ambiguity and makes call sites self-documenting.
+ *
+ * **Migration.**
+ *
+ * | Before                                 | After                                                  |
+ * | -------------------------------------- | ------------------------------------------------------ |
+ * | `c.header(n, v)`                       | `c.header(n, v, { mode: 'set' })`                      |
+ * | `c.header(n, v, { append: true })`     | `c.header(n, v, { mode: 'append' })`                   |
+ * | `c.header(n, undefined)`               | `c.header(n, undefined, { mode: 'delete' })`           |
+ *
+ * The first form is the most common and is mechanically replaceable.
+ */
+export type HeaderMode = 'set' | 'append' | 'delete'
+
+/**
+ * Options for the `c.header()` write API. `mode` is required — see
+ * {@link HeaderMode} for the migration rationale.
+ */
+export interface SetHeadersOptions {
+  mode: HeaderMode
 }
 
+/**
+ * A single entry for the batched {@link Context.headers} helper. The shape
+ * mirrors the positional `c.header(name, value, options)` signature so that
+ * existing call sites can be migrated mechanically — turning
+ *
+ * ```ts
+ * c.header('Transfer-Encoding', 'chunked', { mode: 'set' })
+ * c.header('Content-Type', 'text/event-stream', { mode: 'set' })
+ * ```
+ *
+ * into
+ *
+ * ```ts
+ * c.headers([
+ *   ['Transfer-Encoding', 'chunked', { mode: 'set' }],
+ *   ['Content-Type', 'text/event-stream', { mode: 'set' }],
+ * ])
+ * ```
+ */
+export type SetHeadersEntry =
+  | readonly [name: 'Content-Type', value: BaseMime | undefined, options: SetHeadersOptions]
+  | readonly [name: ResponseHeader, value: string | undefined, options: SetHeadersOptions]
+  | readonly [name: string, value: string | undefined, options: SetHeadersOptions]
+
 interface SetHeaders {
-  (name: 'Content-Type', value?: BaseMime, options?: SetHeadersOptions): void
-  (name: ResponseHeader, value?: string, options?: SetHeadersOptions): void
-  (name: string, value?: string, options?: SetHeadersOptions): void
+  (name: 'Content-Type', value: BaseMime | undefined, options: SetHeadersOptions): void
+  (name: ResponseHeader, value: string | undefined, options: SetHeadersOptions): void
+  (name: string, value: string | undefined, options: SetHeadersOptions): void
+}
+
+/**
+ * Plural form of {@link SetHeaders} that writes a batch of header entries in
+ * a single call. Mirrors `Headers#set / append / delete` semantics per entry.
+ */
+interface SetHeadersBulk {
+  (entries: ReadonlyArray<SetHeadersEntry>): void
 }
 
 type ResponseHeadersInit =
@@ -497,16 +566,34 @@ export class Context<
   }
 
   /**
-   * `.header()` can set headers.
+   * `.header()` can set, append, or delete response headers.
+   *
+   * The third `options` argument is now **required** and must specify a
+   * `mode`. This makes the previously-implicit delete-by-`undefined`
+   * behavior explicit, and disambiguates `mode: 'set'` from `mode: 'append'`
+   * (no more `{ append: true }` magic boolean).
+   *
+   * **Modes**
+   *
+   * - `mode: 'set'`    — replace (or create) the named header.
+   * - `mode: 'append'` — append to multi-value headers (`Set-Cookie`,
+   *   `Vary`, `Cache-Control`, etc).
+   * - `mode: 'delete'` — remove the named header. `value` is ignored.
+   *
+   * When `value` is `undefined` and `mode` is `'set'` or `'append'`, the
+   * call is a no-op. Previously this implicitly deleted the header; callers
+   * that want that behavior should pass `mode: 'delete'` explicitly.
    *
    * @see {@link https://hono.dev/docs/api/context#header}
+   * @see {@link Context.headers} for the batched form.
    *
    * @example
    * ```ts
    * app.get('/welcome', (c) => {
-   *   // Set headers
-   *   c.header('X-Message', 'Hello!')
-   *   c.header('Content-Type', 'text/plain')
+   *   c.header('X-Message', 'Hello!', { mode: 'set' })
+   *   c.header('Content-Type', 'text/plain', { mode: 'set' })
+   *   c.header('Set-Cookie', 'a=1', { mode: 'append' })
+   *   c.header('X-Powered-By', undefined, { mode: 'delete' })
    *
    *   return c.body('Thank you for coming')
    * })
@@ -517,12 +604,53 @@ export class Context<
       this.#res = createResponseInstance((this.#res as Response).body, this.#res)
     }
     const headers = this.#res ? this.#res.headers : (this.#preparedHeaders ??= new Headers())
-    if (value === undefined) {
+    const mode = options.mode
+    if (mode === 'delete') {
       headers.delete(name)
-    } else if (options?.append) {
+      return
+    }
+    if (value === undefined) {
+      // Treat `undefined` value under set/append as a no-op (was previously
+      // an implicit delete). Use `mode: 'delete'` explicitly to remove.
+      return
+    }
+    if (mode === 'append') {
       headers.append(name, value)
     } else {
       headers.set(name, value)
+    }
+  }
+
+  /**
+   * `.headers()` writes a batch of headers in a single call. Each tuple is
+   * interpreted exactly as the positional form `c.header(name, value, options)`.
+   *
+   * Useful for middleware that emits a fixed bundle of headers (streaming,
+   * SSE, CORS preflight, security headers, etc.) without the noise of a
+   * per-header callback.
+   *
+   * @see {@link https://hono.dev/docs/api/context#headers}
+   *
+   * @example
+   * ```ts
+   * c.headers([
+   *   ['Transfer-Encoding', 'chunked', { mode: 'set' }],
+   *   ['Content-Type', 'text/event-stream', { mode: 'set' }],
+   *   ['Cache-Control', 'no-cache', { mode: 'set' }],
+   *   ['Connection', 'keep-alive', { mode: 'set' }],
+   * ])
+   * ```
+   */
+  headers: SetHeadersBulk = (entries): void => {
+    for (const entry of entries) {
+      const [name, value, options] = entry
+      // Cast through the loosest overload — the tuple shape guarantees safety
+      // at the call site via `SetHeadersEntry`.
+      ;(this.header as (n: string, v: string | undefined, o: SetHeadersOptions) => void)(
+        name,
+        value,
+        options
+      )
     }
   }
 
@@ -651,8 +779,8 @@ export class Context<
    * ```ts
    * app.get('/welcome', (c) => {
    *   // Set headers
-   *   c.header('X-Message', 'Hello!')
-   *   c.header('Content-Type', 'text/plain')
+   *   c.header('X-Message', 'Hello!', { mode: 'set' })
+   *   c.header('Content-Type', 'text/plain', { mode: 'set' })
    *   // Set HTTP status code
    *   c.status(201)
    *
@@ -756,7 +884,8 @@ export class Context<
       'Location',
       // Multibyes should be encoded
       // eslint-disable-next-line no-control-regex
-      !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString)
+      !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString),
+      { mode: 'set' }
     )
     return this.newResponse(null, status ?? 302) as any
   }

@@ -98,7 +98,7 @@ export const generateCookie = (name: string, value: string, opt?: CookieOptions)
 
 export const setCookie = (c: Context, name: string, value: string, opt?: CookieOptions): void => {
   const cookie = generateCookie(name, value, opt)
-  c.header('Set-Cookie', cookie, { append: true })
+  c.header('Set-Cookie', cookie, { mode: 'append' })
 }
 
 export const generateSignedCookie = async (
