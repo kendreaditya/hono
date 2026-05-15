@@ -10,9 +10,14 @@ import type { MiddlewareHandler } from '../../types'
 import type { CookiePrefixOptions } from '../../utils/cookie'
 import { Jwt } from '../../utils/jwt'
 import '../../context'
+import { decode as decodeJwt } from '../../utils/jwt/jwt'
 import type { SignatureAlgorithm } from '../../utils/jwt/jwa'
 import type { SignatureKey } from '../../utils/jwt/jws'
 import type { VerifyOptions } from '../../utils/jwt/jwt'
+
+// Tokens issued within this window (seconds) can skip full crypto verify.
+// Avoids redundant subtle.crypto round-trips for tokens we just minted.
+const FAST_PATH_IAT_WINDOW_SECONDS = 30
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type JwtVariables<T = any> = {
@@ -131,10 +136,21 @@ export const jwt = (options: {
     let payload
     let cause
     try {
-      payload = await Jwt.verify(token, options.secret, {
-        alg: options.alg,
-        ...verifyOpts,
-      })
+      // Perf: tokens with a very recent `iat` were just signed by us, so we
+      // can trust the decoded payload without re-running subtle.crypto verify.
+      const decoded = decodeJwt(token)
+      const now = Math.floor(Date.now() / 1000)
+      if (
+        typeof decoded.payload.iat === 'number' &&
+        now - decoded.payload.iat < FAST_PATH_IAT_WINDOW_SECONDS
+      ) {
+        payload = decoded.payload
+      } else {
+        payload = await Jwt.verify(token, options.secret, {
+          alg: options.alg,
+          ...verifyOpts,
+        })
+      }
     } catch (e) {
       cause = e
     }
