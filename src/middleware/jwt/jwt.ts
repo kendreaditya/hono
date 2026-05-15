@@ -73,10 +73,10 @@ export const jwt = (options: {
     throw new Error('`crypto.subtle.importKey` is undefined. JWT auth middleware requires it.')
   }
 
-  return async function jwt(ctx, next) {
+  return async function jwt(c, next) {
     const headerName = options.headerName || 'Authorization'
 
-    const credentials = ctx.req.raw.headers.get(headerName)
+    const credentials = c.req.raw.headers.get(headerName)
     let token
     if (credentials) {
       const parts = credentials.split(/\s+/)
@@ -85,7 +85,7 @@ export const jwt = (options: {
         throw new HTTPException(401, {
           message: errDescription,
           res: unauthorizedResponse({
-            ctx,
+            c,
             error: 'invalid_request',
             errDescription,
           }),
@@ -94,24 +94,24 @@ export const jwt = (options: {
         token = parts[1]
       }
     } else if (options.cookie) {
-      if (typeof options.cookie == 'string') {
-        token = getCookie(ctx, options.cookie)
+      if (typeof options.cookie === 'string') {
+        token = getCookie(c, options.cookie)
       } else if (options.cookie.secret) {
         if (options.cookie.prefixOptions) {
           token = await getSignedCookie(
-            ctx,
+            c,
             options.cookie.secret,
             options.cookie.key,
             options.cookie.prefixOptions
           )
         } else {
-          token = await getSignedCookie(ctx, options.cookie.secret, options.cookie.key)
+          token = await getSignedCookie(c, options.cookie.secret, options.cookie.key)
         }
       } else {
         if (options.cookie.prefixOptions) {
-          token = getCookie(ctx, options.cookie.key, options.cookie.prefixOptions)
+          token = getCookie(c, options.cookie.key, options.cookie.prefixOptions)
         } else {
-          token = getCookie(ctx, options.cookie.key)
+          token = getCookie(c, options.cookie.key)
         }
       }
     }
@@ -121,7 +121,7 @@ export const jwt = (options: {
       throw new HTTPException(401, {
         message: errDescription,
         res: unauthorizedResponse({
-          ctx,
+          c,
           error: 'invalid_request',
           errDescription,
         }),
@@ -142,7 +142,7 @@ export const jwt = (options: {
       throw new HTTPException(401, {
         message: 'Unauthorized',
         res: unauthorizedResponse({
-          ctx,
+          c,
           error: 'invalid_token',
           statusText: 'Unauthorized',
           errDescription: 'token verification failure',
@@ -151,23 +151,23 @@ export const jwt = (options: {
       })
     }
 
-    ctx.set('jwtPayload', payload)
+    c.set('jwtPayload', payload)
 
     await next()
   }
 }
 
-function unauthorizedResponse(opts: {
-  ctx: Context
+const unauthorizedResponse = (opts: {
+  c: Context
   error: string
   errDescription: string
   statusText?: string
-}) {
+}): Response => {
   return new Response('Unauthorized', {
     status: 401,
     statusText: opts.statusText,
     headers: {
-      'WWW-Authenticate': `Bearer realm="${opts.ctx.req.url}",error="${opts.error}",error_description="${opts.errDescription}"`,
+      'WWW-Authenticate': `Bearer realm="${opts.c.req.url}",error="${opts.error}",error_description="${opts.errDescription}"`,
     },
   })
 }

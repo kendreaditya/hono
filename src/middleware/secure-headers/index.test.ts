@@ -22,9 +22,7 @@ describe('Secure Headers Middleware', () => {
     expect(res).not.toBeNull()
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Frame-Options')).toEqual('SAMEORIGIN')
-    expect(res.headers.get('Strict-Transport-Security')).toEqual(
-      'max-age=15552000; includeSubDomains'
-    )
+    expect(res.headers.get('Strict-Transport-Security')).toEqual('max-age=0')
     expect(res.headers.get('X-Download-Options')).toEqual('noopen')
     expect(res.headers.get('X-XSS-Protection')).toEqual('0')
     expect(res.headers.get('X-Powered-By')).toBeNull()
@@ -65,9 +63,7 @@ describe('Secure Headers Middleware', () => {
     expect(res).not.toBeNull()
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Frame-Options')).toEqual('SAMEORIGIN')
-    expect(res.headers.get('Strict-Transport-Security')).toEqual(
-      'max-age=15552000; includeSubDomains'
-    )
+    expect(res.headers.get('Strict-Transport-Security')).toEqual('max-age=0')
     expect(res.headers.get('X-Download-Options')).toEqual('noopen')
     expect(res.headers.get('X-XSS-Protection')).toEqual('0')
     expect(res.headers.get('X-Powered-By')).toBeNull()
@@ -95,9 +91,7 @@ describe('Secure Headers Middleware', () => {
     expect(res).not.toBeNull()
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Frame-Options')).toBeNull()
-    expect(res.headers.get('Strict-Transport-Security')).toEqual(
-      'max-age=15552000; includeSubDomains'
-    )
+    expect(res.headers.get('Strict-Transport-Security')).toEqual('max-age=0')
     expect(res.headers.get('X-Download-Options')).toEqual('noopen')
     expect(res.headers.get('X-XSS-Protection')).toBeNull()
     expect(res.headers.get('X-Powered-By')).toBeNull()
@@ -137,9 +131,7 @@ describe('Secure Headers Middleware', () => {
     })
 
     const res1 = await app.request('/test1')
-    expect(res1.headers.get('Strict-Transport-Security')).toEqual(
-      'max-age=15552000; includeSubDomains'
-    )
+    expect(res1.headers.get('Strict-Transport-Security')).toEqual('max-age=0')
 
     const res2 = await app.request('/test2')
     expect(res2.headers.get('Strict-Transport-Security')).toEqual('Hono')

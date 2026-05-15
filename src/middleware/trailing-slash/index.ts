@@ -41,14 +41,12 @@ type TrimTrailingSlashOptions = {
  * app.get('/my-path/*', (c) => c.text('Wildcard route'))
  * ```
  */
+const isGetOrHead = (method: string): boolean => method === 'GET' || method === 'HEAD'
+
 export const trimTrailingSlash = (options?: TrimTrailingSlashOptions): MiddlewareHandler => {
   return async function trimTrailingSlash(c, next) {
     if (options?.alwaysRedirect) {
-      if (
-        (c.req.method === 'GET' || c.req.method === 'HEAD') &&
-        c.req.path !== '/' &&
-        c.req.path.at(-1) === '/'
-      ) {
+      if (isGetOrHead(c.req.method) && c.req.path !== '/' && c.req.path.at(-1) === '/') {
         const url = new URL(c.req.url)
         url.pathname = url.pathname.substring(0, url.pathname.length - 1)
 
@@ -61,7 +59,7 @@ export const trimTrailingSlash = (options?: TrimTrailingSlashOptions): Middlewar
     if (
       !options?.alwaysRedirect &&
       c.res.status === 404 &&
-      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      isGetOrHead(c.req.method) &&
       c.req.path !== '/' &&
       c.req.path.at(-1) === '/'
     ) {
@@ -128,11 +126,7 @@ type AppendTrailingSlashOptions = {
 export const appendTrailingSlash = (options?: AppendTrailingSlashOptions): MiddlewareHandler => {
   return async function appendTrailingSlash(c, next) {
     if (options?.alwaysRedirect) {
-      if (
-        (c.req.method === 'GET' || c.req.method === 'HEAD') &&
-        c.req.path.at(-1) !== '/' &&
-        !options.skip?.(c.req.path)
-      ) {
+      if (isGetOrHead(c.req.method) && c.req.path.at(-1) !== '/' && !options.skip?.(c.req.path)) {
         const url = new URL(c.req.url)
         url.pathname += '/'
 
@@ -145,7 +139,7 @@ export const appendTrailingSlash = (options?: AppendTrailingSlashOptions): Middl
     if (
       !options?.alwaysRedirect &&
       c.res.status === 404 &&
-      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      isGetOrHead(c.req.method) &&
       c.req.path.at(-1) !== '/' &&
       !options?.skip?.(c.req.path)
     ) {

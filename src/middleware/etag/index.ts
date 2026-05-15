@@ -29,24 +29,18 @@ export const RETAINED_304_HEADERS = [
 
 const stripWeak = (tag: string) => tag.replace(/^W\//, '')
 
-function etagMatches(etag: string, ifNoneMatch: string | null) {
+const etagMatches = (etag: string, ifNoneMatch: string | null): boolean => {
   return (
     ifNoneMatch != null && ifNoneMatch.split(/,\s*/).some((t) => stripWeak(t) === stripWeak(etag))
   )
 }
 
-function initializeGenerator(
+const initializeGenerator = (
   generator?: ETagOptions['generateDigest']
-): ETagOptions['generateDigest'] | undefined {
+): ETagOptions['generateDigest'] | undefined => {
   if (!generator) {
     if (crypto && crypto.subtle) {
-      generator = (body: Uint8Array<ArrayBuffer>) =>
-        crypto.subtle.digest(
-          {
-            name: 'SHA-1',
-          },
-          body
-        )
+      generator = (body: Uint8Array<ArrayBuffer>) => crypto.subtle.digest({ name: 'SHA-1' }, body)
     }
   }
 
@@ -98,7 +92,7 @@ export const etag = (options?: ETagOptions): MiddlewareHandler => {
         res.clone().body as ReadableStream<Uint8Array<ArrayBuffer>>,
         generator
       )
-      if (hash === null) {
+      if (hash == null) {
         return
       }
       etag = weak ? `W/"${hash}"` : `"${hash}"`
@@ -108,12 +102,10 @@ export const etag = (options?: ETagOptions): MiddlewareHandler => {
       c.res = new Response(null, {
         status: 304,
         statusText: 'Not Modified',
-        headers: {
-          ETag: etag,
-        },
+        headers: { ETag: etag },
       })
       c.res.headers.forEach((_, key) => {
-        if (retainedHeaders.indexOf(key.toLowerCase()) === -1) {
+        if (!retainedHeaders.includes(key.toLowerCase())) {
           c.res.headers.delete(key)
         }
       })

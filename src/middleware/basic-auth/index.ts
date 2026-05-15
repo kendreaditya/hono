@@ -102,13 +102,13 @@ export const basicAuth = (
     users.unshift({ username: options.username, password: options.password })
   }
 
-  return async function basicAuth(ctx, next) {
-    const requestUser = auth(ctx.req.raw)
+  return async function basicAuth(c, next) {
+    const requestUser = auth(c.req.raw)
     if (requestUser) {
       if (verifyUserInOptions) {
-        if (await options.verifyUser(requestUser.username, requestUser.password, ctx)) {
+        if (await options.verifyUser(requestUser.username, requestUser.password, c)) {
           if (options.onAuthSuccess) {
-            await options.onAuthSuccess(ctx, requestUser.username)
+            await options.onAuthSuccess(c, requestUser.username)
           }
           await next()
           return
@@ -121,7 +121,7 @@ export const basicAuth = (
           ])
           if (usernameEqual && passwordEqual) {
             if (options.onAuthSuccess) {
-              await options.onAuthSuccess(ctx, requestUser.username)
+              await options.onAuthSuccess(c, requestUser.username)
             }
             await next()
             return
@@ -132,11 +132,11 @@ export const basicAuth = (
     // Invalid user.
     const status = 401
     const headers = {
-      'WWW-Authenticate': 'Basic realm="' + options.realm?.replace(/"/g, '\\"') + '"',
+      'WWW-Authenticate': `Basic realm="${options.realm?.replace(/"/g, '\\"')}"`,
     }
     const responseMessage =
       typeof options.invalidUserMessage === 'function'
-        ? await options.invalidUserMessage(ctx)
+        ? await options.invalidUserMessage(c)
         : options.invalidUserMessage
     const res =
       typeof responseMessage === 'string'

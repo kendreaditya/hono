@@ -43,14 +43,18 @@ interface PrettyOptions {
  * })
  * ```
  */
+const DEFAULT_QUERY = 'pretty'
+const DEFAULT_SPACE = 2
+
 export const prettyJSON = (options?: PrettyOptions): MiddlewareHandler => {
-  const targetQuery = options?.query ?? 'pretty'
+  const targetQuery = options?.query ?? DEFAULT_QUERY
   return async function prettyJSON(c, next) {
-    const pretty = options?.force || c.req.query(targetQuery) || c.req.query(targetQuery) === ''
+    const queryValue = c.req.query(targetQuery)
+    const pretty = options?.force || queryValue || queryValue === ''
     await next()
     if (pretty && c.res.headers.get('Content-Type')?.startsWith('application/json')) {
       const obj = await c.res.json()
-      c.res = new Response(JSON.stringify(obj, null, options?.space ?? 2), c.res)
+      c.res = new Response(JSON.stringify(obj, null, options?.space ?? DEFAULT_SPACE), c.res)
     }
   }
 }

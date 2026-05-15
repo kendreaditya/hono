@@ -38,7 +38,7 @@ type Condition = (c: Context) => boolean
 export const some = (...middleware: (MiddlewareHandler | Condition)[]): MiddlewareHandler => {
   return async function some(c, next) {
     let isNextCalled = false
-    const wrappedNext = () => {
+    const wrappedNext = (): Promise<void> => {
       isNextCalled = true
       return next()
     }
@@ -142,7 +142,7 @@ export const except = (
   condition: string | Condition | (string | Condition)[],
   ...middleware: MiddlewareHandler[]
 ): MiddlewareHandler => {
-  let router: TrieRouter<true> | undefined = undefined
+  let router: TrieRouter<true> | undefined
   const conditions = (Array.isArray(condition) ? condition : [condition])
     .map((condition) => {
       if (typeof condition === 'string') {

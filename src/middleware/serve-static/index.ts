@@ -22,10 +22,11 @@ export type ServeStaticOptions<E extends Env = Env> = {
 
 const ENCODINGS = {
   br: '.br',
-  zstd: '.zst',
   gzip: '.gz',
+  zstd: '.zst',
 } as const
-const ENCODINGS_ORDERED_KEYS = Object.keys(ENCODINGS) as (keyof typeof ENCODINGS)[]
+// Preserve preferred encoding order: br > zstd > gzip
+const ENCODINGS_ORDERED_KEYS: (keyof typeof ENCODINGS)[] = ['br', 'zstd', 'gzip']
 
 const DEFAULT_DOCUMENT = 'index.html'
 
@@ -105,7 +106,10 @@ export const serveStatic = <E extends Env = Env>(
           if (!acceptEncodingSet.has(encoding)) {
             continue
           }
-          const compressedContent = (await getContent(path + ENCODINGS[encoding], c)) as Data | null
+          const compressedContent = (await getContent(
+            `${path}${ENCODINGS[encoding]}`,
+            c
+          )) as Data | null
 
           if (compressedContent) {
             content = compressedContent

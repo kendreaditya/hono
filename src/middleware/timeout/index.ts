@@ -39,18 +39,18 @@ export const timeout = (
   duration: number,
   exception: HTTPExceptionFunction | HTTPException = defaultTimeoutException
 ): MiddlewareHandler => {
-  return async function timeout(context, next) {
+  return async function timeout(c, next) {
     let timer: number | undefined
     const timeoutPromise = new Promise<void>((_, reject) => {
       timer = setTimeout(() => {
-        reject(typeof exception === 'function' ? exception(context) : exception)
+        reject(typeof exception === 'function' ? exception(c) : exception)
       }, duration) as unknown as number
     })
 
     try {
       await Promise.race([next(), timeoutPromise])
     } finally {
-      if (timer !== undefined) {
+      if (timer != null) {
         clearTimeout(timer)
       }
     }
