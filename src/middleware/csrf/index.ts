@@ -104,7 +104,7 @@ export const csrf = (options?: CSRFOptions): MiddlewareHandler => {
     }
   })(options?.origin)
   const isAllowedOrigin = async (origin: string | undefined, c: Context) => {
-    if (origin === undefined) {
+    if (origin == null) {
       // denied always when origin header is not present
       return false
     }
@@ -124,7 +124,7 @@ export const csrf = (options?: CSRFOptions): MiddlewareHandler => {
     }
   })(options?.secFetchSite)
   const isAllowedSecFetchSite = async (secFetchSite: string | undefined, c: Context) => {
-    if (secFetchSite === undefined) {
+    if (secFetchSite == null) {
       // denied always when sec-fetch-site header is not present
       return false
     }

@@ -239,13 +239,13 @@ export const endTime = (c: Context, name: string, precision?: number) => {
  *   const data = await wrapTime(c, 'query', db.findMany(...));
  * ```
  * */
-export async function wrapTime<T>(
+export const wrapTime = async <T>(
   c: Context,
   name: string,
   callable: Promise<T>,
   description?: string,
   precision?: number
-): Promise<T> {
+): Promise<T> => {
   startTime(c, name, description)
   try {
     return await callable

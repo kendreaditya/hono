@@ -54,7 +54,7 @@ const buildMatcher = (
 
         const addrStr = separatedRule[0]
         const type = distinctRemoteAddr(addrStr)
-        if (type === undefined) {
+        if (type == null) {
           throw new TypeError(`Invalid rule: ${rule}`)
         }
 
@@ -80,7 +80,7 @@ const buildMatcher = (
       }
 
       const type = distinctRemoteAddr(rule)
-      if (type === undefined) {
+      if (type == null) {
         throw new TypeError(`Invalid rule: ${rule}`)
       }
       if (type === 'IPv4') {
@@ -117,7 +117,7 @@ const buildMatcher = (
         : undefined
     for (const [isIPv4, addr, mask] of cidrRules) {
       if (isIPv4) {
-        if (remoteIPv4Addr === undefined) {
+        if (remoteIPv4Addr == null) {
           continue
         }
         if ((remoteIPv4Addr & mask) === addr) {

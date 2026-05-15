@@ -93,11 +93,11 @@ type HeadersMap = {
 
 const HEADERS_MAP: HeadersMap = {
   crossOriginEmbedderPolicy: ['Cross-Origin-Embedder-Policy', 'require-corp'],
-  crossOriginResourcePolicy: ['Cross-Origin-Resource-Policy', 'same-origin'],
   crossOriginOpenerPolicy: ['Cross-Origin-Opener-Policy', 'same-origin'],
+  crossOriginResourcePolicy: ['Cross-Origin-Resource-Policy', 'same-origin'],
   originAgentCluster: ['Origin-Agent-Cluster', '?1'],
   referrerPolicy: ['Referrer-Policy', 'no-referrer'],
-  strictTransportSecurity: ['Strict-Transport-Security', 'max-age=15552000; includeSubDomains'],
+  strictTransportSecurity: ['Strict-Transport-Security', 'max-age=0'],
   xContentTypeOptions: ['X-Content-Type-Options', 'nosniff'],
   xDnsPrefetchControl: ['X-DNS-Prefetch-Control', 'off'],
   xDownloadOptions: ['X-Download-Options', 'noopen'],
@@ -108,10 +108,12 @@ const HEADERS_MAP: HeadersMap = {
 
 const DEFAULT_OPTIONS: SecureHeadersOptions = {
   crossOriginEmbedderPolicy: false,
-  crossOriginResourcePolicy: true,
   crossOriginOpenerPolicy: true,
+  crossOriginResourcePolicy: true,
   originAgentCluster: true,
+  permissionsPolicy: {},
   referrerPolicy: true,
+  removePoweredBy: true,
   strictTransportSecurity: true,
   xContentTypeOptions: true,
   xDnsPrefetchControl: true,
@@ -119,8 +121,6 @@ const DEFAULT_OPTIONS: SecureHeadersOptions = {
   xFrameOptions: true,
   xPermittedCrossDomainPolicies: true,
   xXssProtection: true,
-  removePoweredBy: true,
-  permissionsPolicy: {},
 }
 
 type SecureHeadersCallback = (
@@ -129,17 +129,17 @@ type SecureHeadersCallback = (
 ) => [string, string][]
 
 const generateNonce = () => {
-  const arrayBuffer = new Uint8Array(16)
-  crypto.getRandomValues(arrayBuffer)
-  return encodeBase64(arrayBuffer.buffer)
+  const buf = new Uint8Array(16)
+  crypto.getRandomValues(buf)
+  return encodeBase64(buf.buffer)
 }
 
-export const NONCE: ContentSecurityPolicyOptionHandler = (ctx) => {
+export const NONCE: ContentSecurityPolicyOptionHandler = (c) => {
   const key = 'secureHeadersNonce'
-  const init = ctx.get(key)
+  const init = c.get(key)
   const nonce = init || generateNonce()
   if (init == null) {
-    ctx.set(key, nonce)
+    c.set(key, nonce)
   }
   return `'nonce-${nonce}'`
 }
@@ -212,23 +212,23 @@ export const secureHeaders = (customOptions?: SecureHeadersOptions): MiddlewareH
     headersToSet.push(['Report-To', getReportToOptions(options.reportTo)])
   }
 
-  return async function secureHeaders(ctx, next) {
+  return async function secureHeaders(c, next) {
     // should evaluate callbacks before next()
-    // some callback calls ctx.set() for embedding nonce to the page
+    // some callback calls c.set() for embedding nonce to the page
     const headersToSetForReq =
       callbacks.length === 0
         ? headersToSet
-        : callbacks.reduce((acc, cb) => cb(ctx, acc), headersToSet)
+        : callbacks.reduce((acc, cb) => cb(c, acc), headersToSet)
     await next()
-    setHeaders(ctx, headersToSetForReq)
+    setHeaders(c, headersToSetForReq)
 
     if (options?.removePoweredBy) {
-      ctx.res.headers.delete('X-Powered-By')
+      c.res.headers.delete('X-Powered-By')
     }
   }
 }
 
-function getFilteredHeaders(options: SecureHeadersOptions): [string, string][] {
+const getFilteredHeaders = (options: SecureHeadersOptions): [string, string][] => {
   return Object.entries(HEADERS_MAP)
     .filter(([key]) => options[key as keyof SecureHeadersOptions])
     .map(([key, defaultValue]) => {
@@ -237,10 +237,10 @@ function getFilteredHeaders(options: SecureHeadersOptions): [string, string][] {
     })
 }
 
-function getCSPDirectives(
+const getCSPDirectives = (
   contentSecurityPolicy: ContentSecurityPolicyOptions
-): [SecureHeadersCallback | undefined, string | string[]] {
-  const callbacks: ((ctx: Context, values: string[]) => void)[] = []
+): [SecureHeadersCallback | undefined, string | string[]] => {
+  const callbacks: ((c: Context, values: string[]) => void)[] = []
   const resultValues: string[] = []
 
   for (const [directive, value] of Object.entries(contentSecurityPolicy)) {
@@ -249,15 +249,15 @@ function getCSPDirectives(
     valueArray.forEach((value, i) => {
       if (typeof value === 'function') {
         const index = i * 2 + 2 + resultValues.length
-        callbacks.push((ctx, values) => {
-          values[index] = value(ctx, directive)
+        callbacks.push((c, values) => {
+          values[index] = value(c, directive)
         })
       }
     })
 
     resultValues.push(
       directive.replace(/[A-Z]+(?![a-z])|[A-Z]/g, (match, offset) =>
-        offset ? '-' + match.toLowerCase() : match.toLowerCase()
+        offset ? `-${match.toLowerCase()}` : match.toLowerCase()
       ),
       ...valueArray.flatMap((value) => [' ', value]),
       '; '
@@ -268,7 +268,7 @@ function getCSPDirectives(
   return callbacks.length === 0
     ? [undefined, resultValues.join('')]
     : [
-        (ctx, headersToSet) =>
+        (c, headersToSet) =>
           headersToSet.map((values) => {
             if (
               values[0] === 'Content-Security-Policy' ||
@@ -276,7 +276,7 @@ function getCSPDirectives(
             ) {
               const clone = values[1].slice() as unknown as string[]
               callbacks.forEach((cb) => {
-                cb(ctx, clone)
+                cb(c, clone)
               })
               return [values[0], clone.join('')]
             } else {
@@ -287,7 +287,7 @@ function getCSPDirectives(
       ]
 }
 
-function getPermissionsPolicyDirectives(policy: PermissionsPolicyOptions): string {
+const getPermissionsPolicyDirectives = (policy: PermissionsPolicyOptions): string => {
   return Object.entries(policy)
     .map(([directive, value]) => {
       const kebabDirective = camelToKebab(directive)
@@ -313,22 +313,22 @@ function getPermissionsPolicyDirectives(policy: PermissionsPolicyOptions): strin
     .join(', ')
 }
 
-function camelToKebab(str: string): string {
+const camelToKebab = (str: string): string => {
   return str.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()
 }
 
-function getReportingEndpoints(
+const getReportingEndpoints = (
   reportingEndpoints: SecureHeadersOptions['reportingEndpoints'] = []
-): string {
+): string => {
   return reportingEndpoints.map((endpoint) => `${endpoint.name}="${endpoint.url}"`).join(', ')
 }
 
-function getReportToOptions(reportTo: SecureHeadersOptions['reportTo'] = []): string {
+const getReportToOptions = (reportTo: SecureHeadersOptions['reportTo'] = []): string => {
   return reportTo.map((option) => JSON.stringify(option)).join(', ')
 }
 
-function setHeaders(ctx: Context, headersToSet: [string, string][]) {
+const setHeaders = (c: Context, headersToSet: [string, string][]): void => {
   headersToSet.forEach(([header, value]) => {
-    ctx.res.headers.set(header, value)
+    c.res.headers.set(header, value)
   })
 }

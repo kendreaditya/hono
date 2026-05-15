@@ -2,6 +2,7 @@
  * @module
  * Powered By Middleware for Hono.
  */
+
 import type { MiddlewareHandler } from '../../types'
 
 type PoweredByOptions = {
@@ -11,6 +12,8 @@ type PoweredByOptions = {
    */
   serverName?: string
 }
+
+const DEFAULT_SERVER_NAME = 'Hono'
 
 /**
  * Powered By Middleware for Hono.
@@ -30,6 +33,6 @@ type PoweredByOptions = {
 export const poweredBy = (options?: PoweredByOptions): MiddlewareHandler => {
   return async function poweredBy(c, next) {
     await next()
-    c.res.headers.set('X-Powered-By', options?.serverName ?? 'Hono')
+    c.res.headers.set('X-Powered-By', options?.serverName ?? DEFAULT_SERVER_NAME)
   }
 }

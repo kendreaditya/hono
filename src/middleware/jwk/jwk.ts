@@ -47,8 +47,8 @@ import type { VerifyOptions } from '../../utils/jwt/jwt'
 
 export const jwk = (
   options: {
-    keys?: HonoJsonWebKey[] | ((ctx: Context) => Promise<HonoJsonWebKey[]> | HonoJsonWebKey[])
-    jwks_uri?: string | ((ctx: Context) => Promise<string> | string)
+    keys?: HonoJsonWebKey[] | ((c: Context) => Promise<HonoJsonWebKey[]> | HonoJsonWebKey[])
+    jwks_uri?: string | ((c: Context) => Promise<string> | string)
     allow_anon?: boolean
     cookie?:
       | string
@@ -72,10 +72,10 @@ export const jwk = (
     throw new Error('`crypto.subtle.importKey` is undefined. JWK auth middleware requires it.')
   }
 
-  return async function jwk(ctx, next) {
+  return async function jwk(c, next) {
     const headerName = options.headerName || 'Authorization'
 
-    const credentials = ctx.req.raw.headers.get(headerName)
+    const credentials = c.req.raw.headers.get(headerName)
     let token
     if (credentials) {
       const parts = credentials.split(/\s+/)
@@ -84,7 +84,7 @@ export const jwk = (
         throw new HTTPException(401, {
           message: errDescription,
           res: unauthorizedResponse({
-            ctx,
+            c,
             error: 'invalid_request',
             errDescription,
           }),
@@ -93,24 +93,24 @@ export const jwk = (
         token = parts[1]
       }
     } else if (options.cookie) {
-      if (typeof options.cookie == 'string') {
-        token = getCookie(ctx, options.cookie)
+      if (typeof options.cookie === 'string') {
+        token = getCookie(c, options.cookie)
       } else if (options.cookie.secret) {
         if (options.cookie.prefixOptions) {
           token = await getSignedCookie(
-            ctx,
+            c,
             options.cookie.secret,
             options.cookie.key,
             options.cookie.prefixOptions
           )
         } else {
-          token = await getSignedCookie(ctx, options.cookie.secret, options.cookie.key)
+          token = await getSignedCookie(c, options.cookie.secret, options.cookie.key)
         }
       } else {
         if (options.cookie.prefixOptions) {
-          token = getCookie(ctx, options.cookie.key, options.cookie.prefixOptions)
+          token = getCookie(c, options.cookie.key, options.cookie.prefixOptions)
         } else {
-          token = getCookie(ctx, options.cookie.key)
+          token = getCookie(c, options.cookie.key)
         }
       }
     }
@@ -123,7 +123,7 @@ export const jwk = (
       throw new HTTPException(401, {
         message: errDescription,
         res: unauthorizedResponse({
-          ctx,
+          c,
           error: 'invalid_request',
           errDescription,
         }),
@@ -133,9 +133,9 @@ export const jwk = (
     let payload
     let cause
     try {
-      const keys = typeof options.keys === 'function' ? await options.keys(ctx) : options.keys
+      const keys = typeof options.keys === 'function' ? await options.keys(c) : options.keys
       const jwks_uri =
-        typeof options.jwks_uri === 'function' ? await options.jwks_uri(ctx) : options.jwks_uri
+        typeof options.jwks_uri === 'function' ? await options.jwks_uri(c) : options.jwks_uri
       payload = await Jwt.verifyWithJwks(
         token,
         { keys, jwks_uri, verification: verifyOpts, allowedAlgorithms: options.alg },
@@ -152,7 +152,7 @@ export const jwk = (
       throw new HTTPException(401, {
         message: 'Unauthorized',
         res: unauthorizedResponse({
-          ctx,
+          c,
           error: 'invalid_token',
           statusText: 'Unauthorized',
           errDescription: 'token verification failure',
@@ -161,23 +161,23 @@ export const jwk = (
       })
     }
 
-    ctx.set('jwtPayload', payload)
+    c.set('jwtPayload', payload)
 
     await next()
   }
 }
 
-function unauthorizedResponse(opts: {
-  ctx: Context
+const unauthorizedResponse = (opts: {
+  c: Context
   error: string
   errDescription: string
   statusText?: string
-}) {
+}): Response => {
   return new Response('Unauthorized', {
     status: 401,
     statusText: opts.statusText,
     headers: {
-      'WWW-Authenticate': `Bearer realm="${opts.ctx.req.url}",error="${opts.error}",error_description="${opts.errDescription}"`,
+      'WWW-Authenticate': `Bearer realm="${opts.c.req.url}",error="${opts.error}",error_description="${opts.errDescription}"`,
     },
   })
 }

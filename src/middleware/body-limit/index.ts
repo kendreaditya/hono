@@ -51,9 +51,7 @@ export const bodyLimit = (options: BodyLimitOptions): MiddlewareHandler => {
   const onError: OnError =
     options.onError ||
     (() => {
-      const res = new Response(ERROR_MESSAGE, {
-        status: 413,
-      })
+      const res = new Response(ERROR_MESSAGE, { status: 413 })
       throw new HTTPException(413, { res })
     })
   const maxSize = options.maxSize
@@ -80,9 +78,9 @@ export const bodyLimit = (options: BodyLimitOptions): MiddlewareHandler => {
     // handler reads the body.
     let size = 0
     const chunks: Uint8Array[] = []
-    const rawReader = c.req.raw.body.getReader()
+    const reader = c.req.raw.body.getReader()
     for (;;) {
-      const { done, value } = await rawReader.read()
+      const { done, value } = await reader.read()
       if (done) {
         break
       }

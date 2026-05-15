@@ -69,7 +69,7 @@ export const cors = (options?: CORSOptions): MiddlewareHandler => {
     ...options,
   } satisfies CORSOptions
 
-  const findAllowOrigin = ((optsOrigin) => {
+  const buildFindAllowOrigin = (optsOrigin: CORSOptions['origin']) => {
     if (typeof optsOrigin === 'string') {
       if (optsOrigin === '*') {
         // When credentials is true, the spec forbids Access-Control-Allow-Origin: *.
@@ -78,28 +78,29 @@ export const cors = (options?: CORSOptions): MiddlewareHandler => {
           return (origin: string) => origin || null
         }
         return () => optsOrigin
-      } else {
-        return (origin: string) => (optsOrigin === origin ? origin : null)
       }
-    } else if (typeof optsOrigin === 'function') {
-      return optsOrigin
-    } else {
-      return (origin: string) => (optsOrigin.includes(origin) ? origin : null)
+      return (origin: string) => (optsOrigin === origin ? origin : null)
     }
-  })(opts.origin)
+    if (typeof optsOrigin === 'function') {
+      return optsOrigin
+    }
+    return (origin: string) => (optsOrigin?.includes(origin) ? origin : null)
+  }
+  const findAllowOrigin = buildFindAllowOrigin(opts.origin)
 
-  const findAllowMethods = ((optsAllowMethods) => {
+  const buildFindAllowMethods = (optsAllowMethods: CORSOptions['allowMethods']) => {
     if (typeof optsAllowMethods === 'function') {
       return optsAllowMethods
-    } else if (Array.isArray(optsAllowMethods)) {
-      return () => optsAllowMethods
-    } else {
-      return () => []
     }
-  })(opts.allowMethods)
+    if (Array.isArray(optsAllowMethods)) {
+      return () => optsAllowMethods
+    }
+    return () => []
+  }
+  const findAllowMethods = buildFindAllowMethods(opts.allowMethods)
 
   return async function cors(c, next) {
-    function set(key: string, value: string) {
+    const set = (key: string, value: string): void => {
       c.res.headers.set(key, value)
     }
 

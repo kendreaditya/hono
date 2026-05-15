@@ -1,12 +1,13 @@
-import type { LanguageVariables, DetectorOptions, DetectorType, CacheType } from './language'
-export type { LanguageVariables, DetectorOptions, DetectorType, CacheType }
+import type { CacheType, DetectorOptions, DetectorType, LanguageVariables } from './language'
+export type { CacheType, DetectorOptions, DetectorType, LanguageVariables }
 export {
-  languageDetector,
   detectFromCookie,
   detectFromHeader,
   detectFromPath,
   detectFromQuery,
+  languageDetector,
 } from './language'
+
 declare module '../..' {
   interface ContextVariableMap extends LanguageVariables {}
 }

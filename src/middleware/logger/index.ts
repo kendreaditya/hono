@@ -15,14 +15,14 @@ enum LogPrefix {
 const humanize = (times: string[]) => {
   const [delimiter, separator] = [',', '.']
 
-  const orderTimes = times.map((v) => v.replace(/(\d)(?=(\d\d\d)+(?!\d))/g, '$1' + delimiter))
+  const orderTimes = times.map((v) => v.replace(/(\d)(?=(\d\d\d)+(?!\d))/g, `$1${delimiter}`))
 
   return orderTimes.join(separator)
 }
 
 const time = (start: number) => {
   const delta = Date.now() - start
-  return humanize([delta < 1000 ? delta + 'ms' : Math.round(delta / 1000) + 's'])
+  return humanize([delta < 1000 ? `${delta}ms` : `${Math.round(delta / 1000)}s`])
 }
 
 const colorStatus = async (status: number) => {
@@ -47,14 +47,14 @@ const colorStatus = async (status: number) => {
 
 type PrintFunc = (str: string, ...rest: string[]) => void
 
-async function log(
+const log = async (
   fn: PrintFunc,
   prefix: string,
   method: string,
   path: string,
   status: number = 0,
   elapsed?: string
-) {
+): Promise<void> => {
   const out =
     prefix === LogPrefix.Incoming
       ? `${prefix} ${method} ${path}`

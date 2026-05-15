@@ -34,40 +34,40 @@ interface CompressionOptions {
 export const compress = (options?: CompressionOptions): MiddlewareHandler => {
   const threshold = options?.threshold ?? 1024
 
-  return async function compress(ctx, next) {
+  return async function compress(c, next) {
     await next()
 
-    const contentLength = ctx.res.headers.get('Content-Length')
+    const contentLength = c.res.headers.get('Content-Length')
 
     // Check if response should be compressed
     if (
-      ctx.res.headers.has('Content-Encoding') || // already encoded
-      ctx.res.headers.has('Transfer-Encoding') || // already encoded or chunked
-      ctx.req.method === 'HEAD' || // HEAD request
+      c.res.headers.has('Content-Encoding') || // already encoded
+      c.res.headers.has('Transfer-Encoding') || // already encoded or chunked
+      c.req.method === 'HEAD' || // HEAD request
       (contentLength && Number(contentLength) < threshold) || // content-length below threshold
-      !shouldCompress(ctx.res) || // not compressible type
-      !shouldTransform(ctx.res) // cache-control: no-transform
+      !shouldCompress(c.res) || // not compressible type
+      !shouldTransform(c.res) // cache-control: no-transform
     ) {
       return
     }
 
-    const accepted = ctx.req.header('Accept-Encoding')
+    const accepted = c.req.header('Accept-Encoding')
     const encoding =
       options?.encoding ?? ENCODING_TYPES.find((encoding) => accepted?.includes(encoding))
-    if (!encoding || !ctx.res.body) {
+    if (!encoding || !c.res.body) {
       return
     }
 
     // Compress the response
     const stream = new CompressionStream(encoding)
-    ctx.res = new Response(ctx.res.body.pipeThrough(stream), ctx.res)
-    ctx.res.headers.delete('Content-Length')
-    ctx.res.headers.set('Content-Encoding', encoding)
+    c.res = new Response(c.res.body.pipeThrough(stream), c.res)
+    c.res.headers.delete('Content-Length')
+    c.res.headers.set('Content-Encoding', encoding)
 
     // Convert strong ETag to weak ETag since compressed content is not byte-identical
-    const etag = ctx.res.headers.get('ETag')
+    const etag = c.res.headers.get('ETag')
     if (etag && !etag.startsWith('W/')) {
-      ctx.res.headers.set('ETag', `W/${etag}`)
+      c.res.headers.set('ETag', `W/${etag}`)
     }
   }
 }

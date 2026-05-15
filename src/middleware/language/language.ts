@@ -3,7 +3,7 @@
  * Language module for Hono.
  */
 import type { Context } from '../../context'
-import { setCookie, getCookie } from '../../helper/cookie'
+import { getCookie, setCookie } from '../../helper/cookie'
 import type { MiddlewareHandler } from '../../types'
 import { parseAccept } from '../../utils/accept'
 
@@ -71,7 +71,7 @@ export const DEFAULT_OPTIONS: DetectorOptions = {
  * @param header Accept-Language header string
  * @returns Array of parsed languages with quality scores
  */
-export function parseAcceptLanguage(header: string): Array<{ lang: string; q: number }> {
+export const parseAcceptLanguage = (header: string): Array<{ lang: string; q: number }> => {
   return parseAccept(header).map(({ type, q }) => ({ lang: type, q }))
 }
 
@@ -149,7 +149,7 @@ export const detectFromCookie = (c: Context, options: DetectorOptions): string |
 /**
  * Detects language from Accept-Language header
  */
-export function detectFromHeader(c: Context, options: DetectorOptions): string | undefined {
+export const detectFromHeader = (c: Context, options: DetectorOptions): string | undefined => {
   try {
     const acceptLanguage = c.req.header(options.lookupFromHeaderKey)
     if (!acceptLanguage) {
@@ -172,7 +172,7 @@ export function detectFromHeader(c: Context, options: DetectorOptions): string |
 /**
  * Detects language from URL path
  */
-export function detectFromPath(c: Context, options: DetectorOptions): string | undefined {
+export const detectFromPath = (c: Context, options: DetectorOptions): string | undefined => {
   try {
     const url = new URL(c.req.url)
     const pathSegments = url.pathname.split('/').filter(Boolean)
@@ -204,7 +204,7 @@ export type Detectors = Record<keyof typeof detectors, DetectorFunction>
  * @param options Detector options to validate
  * @throws Error if options are invalid
  */
-export function validateOptions(options: DetectorOptions): void {
+export const validateOptions = (options: DetectorOptions): void => {
   if (!options.supportedLanguages.includes(options.fallbackLanguage)) {
     throw new Error('Fallback language must be included in supported languages')
   }
@@ -221,7 +221,7 @@ export function validateOptions(options: DetectorOptions): void {
 /**
  * Cache detected language
  */
-function cacheLanguage(c: Context, language: string, options: DetectorOptions): void {
+const cacheLanguage = (c: Context, language: string, options: DetectorOptions): void => {
   if (!Array.isArray(options.caches) || !options.caches.includes('cookie')) {
     return
   }
@@ -289,15 +289,15 @@ export const languageDetector = (userOptions: Partial<DetectorOptions>): Middlew
 
   validateOptions(options)
 
-  return async function languageDetector(ctx, next) {
+  return async function languageDetector(c, next) {
     try {
-      const lang = detectLanguage(ctx, options)
-      ctx.set('language', lang)
+      const lang = detectLanguage(c, options)
+      c.set('language', lang)
     } catch (error) {
       if (options.debug) {
         console.error('Language detection failed:', error)
       }
-      ctx.set('language', options.fallbackLanguage)
+      c.set('language', options.fallbackLanguage)
     }
 
     await next()

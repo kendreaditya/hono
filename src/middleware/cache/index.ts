@@ -79,7 +79,7 @@ export const cache = (options: {
     return async (_c, next) => await next()
   }
 
-  if (options.wait === undefined) {
+  if (options.wait == null) {
     options.wait = false
   }
 
