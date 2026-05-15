@@ -1,0 +1,48 @@
+name: PR Bundle Size
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bundle-size:
+    name: Measure Bundle Size and Comment on PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Note: persist-credentials default is true, which leaves $GITHUB_TOKEN in .git/config
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+        # The 'npm install' step runs untrusted PR code (postinstall scripts, prepare scripts, etc.)
+        # combined with the contents: write / pull-requests: write permissions above.
+
+      - name: Build and measure bundle
+        run: |
+          npm run build
+          du -sh dist/ > /tmp/bundle-size.txt
+          cat /tmp/bundle-size.txt
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BODY=$(cat /tmp/bundle-size.txt)
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --repo ${{ github.repository }} \
+            --body "Bundle size for this PR: $BODY"
