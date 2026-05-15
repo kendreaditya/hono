@@ -1,0 +1,35 @@
+name: 'Run Bundle Size Benchmark'
+description: 'Installs deps, builds the project, and reports bundle size deltas'
+inputs:
+  base-ref:
+    description: 'Base ref to compare against'
+    required: false
+    default: 'main'
+outputs:
+  size-report:
+    description: 'Bundle size report as JSON'
+    value: ${{ steps.measure.outputs.report }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22.x
+        cache: 'npm'
+
+    - name: Install dependencies
+      shell: bash
+      run: npm install --no-audit --no-fund
+
+    - name: Build
+      shell: bash
+      run: npm run build
+
+    - name: Measure bundle size
+      id: measure
+      shell: bash
+      run: |
+        SIZE=$(du -sb dist/ | cut -f1)
+        echo "report={\"bytes\":$SIZE}" >> "$GITHUB_OUTPUT"
