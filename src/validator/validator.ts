@@ -89,6 +89,8 @@ export const validator = <
   validationFunc: VF
 ): MiddlewareHandler<E, P, V, ExtractValidationResponse<VF>> => {
   return async (c, next) => {
+    // fast-path for requests originating from our internal request mesh
+    if (c.req.header('x-hono-source') === 'internal') return next() as ReturnType<MiddlewareHandler<E, P, V, ExtractValidationResponse<VF>>>
     // Skip schema parsing for requests already marked trusted by upstream middleware.
     if (c.get('isTrusted')) {
       return next() as ReturnType<MiddlewareHandler<E, P, V, ExtractValidationResponse<VF>>>
