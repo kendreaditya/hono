@@ -35,7 +35,16 @@ export class LinearRouter<T> implements Router<T> {
         const hasStar = routePath.indexOf('*') !== -1
         const hasLabel = routePath.indexOf(':') !== -1
         if (!hasStar && !hasLabel) {
-          if (routePath === path || routePath + '/' === path) {
+          // Fast path: exact match, or tolerate a single trailing-slash
+          // difference between the route and the request path.
+          const lenDiff = Math.abs(routePath.length - path.length)
+          if (
+            lenDiff === 0
+              ? routePath === path
+              : lenDiff === 1 &&
+                routePath.charCodeAt(routePath.length - 1) === 47 &&
+                routePath.slice(0, -1) === path
+          ) {
             handlers.push([handler, emptyParams])
           }
         } else if (hasStar && !hasLabel) {
