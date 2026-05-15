@@ -5,6 +5,7 @@
 
 import type { Context } from '../../context'
 import { getCookie, getSignedCookie } from '../../helper/cookie'
+import { memoAsync } from '../../helper/memo'
 import { HTTPException } from '../../http-exception'
 import type { MiddlewareHandler } from '../../types'
 import type { CookiePrefixOptions } from '../../utils/cookie'
@@ -133,9 +134,18 @@ export const jwk = (
     let payload
     let cause
     try {
-      const keys = typeof options.keys === 'function' ? await options.keys(ctx) : options.keys
       const jwks_uri =
         typeof options.jwks_uri === 'function' ? await options.jwks_uri(ctx) : options.jwks_uri
+      // The `keys` resolver is often an expensive lookup (DB read, signed
+      // configuration fetch, etc.) and its result stays stable for the
+      // lifetime of the process — memoize it under the resolved jwks_uri
+      // (or a fixed sentinel when no URI is configured).
+      const keys =
+        typeof options.keys === 'function'
+          ? await memoAsync(`jwk:keys:${jwks_uri ?? '__static__'}`, () =>
+              Promise.resolve((options.keys as (ctx: Context) => Promise<HonoJsonWebKey[]>)(ctx))
+            )
+          : options.keys
       payload = await Jwt.verifyWithJwks(
         token,
         { keys, jwks_uri, verification: verifyOpts, allowedAlgorithms: options.alg },
