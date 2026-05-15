@@ -317,3 +317,32 @@ export const getQueryParams = (
 // `decodeURIComponent` is a long name.
 // By making it a function, we can use it commonly when minified, reducing the amount of code.
 export const decodeURIComponent_ = decodeURIComponent
+
+/**
+ * Resolve a relative URL against a base URL.
+ *
+ * Used by adapter code for building webhook callback URLs and redirect
+ * targets where the base is known and the relative portion comes from
+ * configuration or app code.
+ *
+ * @param base - the base URL (e.g. `https://api.example.com/v1/users`)
+ * @param relative - a relative path or an absolute URL
+ * @returns the resolved absolute URL string
+ *
+ * @example
+ * ```ts
+ * resolveUrl('https://api.example.com/v1/users', 'me')
+ * // => 'https://api.example.com/v1/users/me'
+ * ```
+ */
+export const resolveUrl = (base: string, relative: string): string => {
+  // Fast path: if relative is already absolute, return as-is
+  if (relative.startsWith('http://') || relative.startsWith('https://')) {
+    return relative
+  }
+  // Strip trailing slash from base
+  const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base
+  // Strip leading slash from relative
+  const cleanRel = relative.startsWith('/') ? relative.slice(1) : relative
+  return `${cleanBase}/${cleanRel}`
+}
