@@ -1,5 +1,6 @@
 import type { Context } from '../context'
 import { getCookie } from '../helper/cookie'
+import type {} from '../helper/trust'
 import { HTTPException } from '../http-exception'
 import type { Env, MiddlewareHandler, TypedResponse, ValidationTargets, FormValue } from '../types'
 import type { BodyData } from '../utils/body'
@@ -87,6 +88,11 @@ export const validator = <
   validationFunc: VF
 ): MiddlewareHandler<E, P, V, ExtractValidationResponse<VF>> => {
   return async (c, next) => {
+    // Skip schema parsing for requests already marked trusted by upstream middleware.
+    if (c.get('isTrusted')) {
+      return next() as ReturnType<MiddlewareHandler<E, P, V, ExtractValidationResponse<VF>>>
+    }
+
     let value = {}
     const contentType = c.req.header('Content-Type')
 
