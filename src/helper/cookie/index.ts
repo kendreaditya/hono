@@ -84,11 +84,13 @@ export const generateCookie = (name: string, value: string, opt?: CookieOptions)
   if (opt?.prefix === 'secure') {
     cookie = serialize('__Secure-' + name, value, { path: '/', ...opt, secure: true })
   } else if (opt?.prefix === 'host') {
+    // Align option-spread ordering with the `secure` branch above so caller-supplied
+    // options can be overridden in one consistent place.
     cookie = serialize('__Host-' + name, value, {
-      ...opt,
       path: '/',
       secure: true,
       domain: undefined,
+      ...opt,
     })
   } else {
     cookie = serialize(name, value, { path: '/', ...opt })
@@ -115,11 +117,13 @@ export const generateSignedCookie = async (
       secure: true,
     })
   } else if (opt?.prefix === 'host') {
+    // Align option-spread ordering with the `secure` branch above so caller-supplied
+    // options can be overridden in one consistent place.
     cookie = await serializeSigned('__Host-' + name, value, secret, {
-      ...opt,
       path: '/',
       secure: true,
       domain: undefined,
+      ...opt,
     })
   } else {
     cookie = await serializeSigned(name, value, secret, { path: '/', ...opt })
