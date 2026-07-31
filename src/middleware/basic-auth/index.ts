@@ -115,11 +115,22 @@ export const basicAuth = (
         }
       } else {
         for (const user of users) {
-          const [usernameEqual, passwordEqual] = await Promise.all([
-            timingSafeEqual(user.username, requestUser.username, options.hashFunction),
-            timingSafeEqual(user.password, requestUser.password, options.hashFunction),
-          ])
-          if (usernameEqual && passwordEqual) {
+          // Short-circuit on username mismatch to avoid an unnecessary
+          // password hash comparison when we already know this isn't the user.
+          const usernameEqual = await timingSafeEqual(
+            user.username,
+            requestUser.username,
+            options.hashFunction
+          )
+          if (!usernameEqual) {
+            continue
+          }
+          const passwordEqual = await timingSafeEqual(
+            user.password,
+            requestUser.password,
+            options.hashFunction
+          )
+          if (passwordEqual) {
             if (options.onAuthSuccess) {
               await options.onAuthSuccess(ctx, requestUser.username)
             }
