@@ -112,7 +112,7 @@ export const cache = (options: {
         let [name, value] = directive.trim().split('=', 2)
         name = name.toLowerCase()
         if (!existingDirectives.includes(name)) {
-          c.header('Cache-Control', `${name}${value ? `=${value}` : ''}`, { append: true })
+          c.header('Cache-Control', `${name}${value ? `=${value}` : ''}`, { mode: 'append' })
         }
       }
     }
@@ -131,9 +131,9 @@ export const cache = (options: {
       ).sort()
 
       if (vary.includes('*')) {
-        c.header('Vary', '*')
+        c.header('Vary', '*', { mode: 'set' })
       } else {
-        c.header('Vary', vary.join(', '))
+        c.header('Vary', vary.join(', '), { mode: 'set' })
       }
     }
   }

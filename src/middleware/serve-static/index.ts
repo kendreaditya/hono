@@ -91,7 +91,7 @@ export const serveStatic = <E extends Env = Env>(
 
     if (content) {
       const mimeType = (options.mimes && getMimeType(path, options.mimes)) || getMimeType(path)
-      c.header('Content-Type', mimeType || 'application/octet-stream')
+      c.header('Content-Type', mimeType || 'application/octet-stream', { mode: 'set' })
 
       if (options.precompressed && (!mimeType || COMPRESSIBLE_CONTENT_TYPE_REGEX.test(mimeType))) {
         const acceptEncodingSet = new Set(
@@ -109,8 +109,8 @@ export const serveStatic = <E extends Env = Env>(
 
           if (compressedContent) {
             content = compressedContent
-            c.header('Content-Encoding', encoding)
-            c.header('Vary', 'Accept-Encoding', { append: true })
+            c.header('Content-Encoding', encoding, { mode: 'set' })
+            c.header('Vary', 'Accept-Encoding', { mode: 'append' })
             break
           }
         }

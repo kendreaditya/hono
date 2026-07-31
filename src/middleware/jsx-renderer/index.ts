@@ -65,12 +65,14 @@ const createRenderer =
 
     if (options?.stream) {
       if (options.stream === true) {
-        c.header('Transfer-Encoding', 'chunked')
-        c.header('Content-Type', 'text/html; charset=UTF-8')
-        c.header('Content-Encoding', 'Identity')
+        c.headers([
+          ['Transfer-Encoding', 'chunked', { mode: 'set' }],
+          ['Content-Type', 'text/html; charset=UTF-8', { mode: 'set' }],
+          ['Content-Encoding', 'Identity', { mode: 'set' }],
+        ])
       } else {
         for (const [key, value] of Object.entries(options.stream)) {
-          c.header(key, value)
+          c.header(key, value, { mode: 'set' })
         }
       }
       return c.body(renderToReadableStream(body))
